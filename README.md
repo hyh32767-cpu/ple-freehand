@@ -16,9 +16,23 @@ uv run python -m kit check ../ple-freehand
 
 For the live check, supply `MODEL_PROXY_URL` and `MODEL_PROXY_KEY` outside this repository as described in the [model setup instructions](https://github.com/google-research/ple/blob/main/docs/models.md). This makes billable model calls. The Kit installs Python 3.12 and dependencies under /opt/harness. The server uses only per-task temporary storage. The evaluation target is Gemini 4 Neon with high reasoning effort through the OpenAI Chat Completions gateway. No credentials belong in this repository.
 
-## Development evidence and provenance
+## Development runs and the packaged entry
 
-The 29 public-task exports in `artifacts/` came from local runs of the single-session Freehand adapter with GPT-6.3 Astra high via the Responses API. They were exported with the official evaluator and assembled using the Kit import function. The local model judge where applicable was DeepSeek V4.1 Flash. These are not Neon scores. The development service ran separately from the evaluation checkout, so its manifest has no harness digest. The original manifest and output files are preserved. The packaged entry switches provider and model, uses the Kit environment and per-session storage, and makes task-advertised MCP servers available through the protocol. The development adapter exposed Bash alone. No performance gain is attributed to packaging or MCP access.
+We ran all 29 public tasks with GPT-6.3 Astra at high reasoning effort through the Responses API. DeepSeek V4.1 Flash served as the local judge where model grading applied. We exported the results with the official evaluator and assembled `artifacts/` using the Kit import function. The reported development scores cover these local runs. We have no 29-task score for Gemini 4 Neon.
+
+The development adapter exposed only Bash. The task environments advertised an MCP server on 12 of the 29 tasks, but the development runs used no MCP tools. The packaged entry uses the Kit gateway and temporary session storage. When a task advertises an MCP server, the adapter adds instructions to the solver prompt and forwards explicit `freehand mcp` commands through TaskBridge. We have not measured the effect of this change.
+
+## Kit warnings
+
+### Missing harness digest
+
+We connected the evaluator to a separately running development service with `--url`. As a result, [the export manifest](artifacts/manifest.json) records `null` for both `harness.tree` and `harness.commit`. We left those fields unchanged. We compared all 619 committed files under `artifacts/` with the archived development exports by relative path and SHA-256. Every file matched. This verifies the exported files, but it cannot establish that the packaged harness generated them.
+
+### Wiki.js certificate material in task snapshots
+
+The Kit flags possible API credentials in four `wiki_dump.sql` files. These are database snapshots of the tasks' Wiki.js instances. The flagged PEM private keys belong to the application certificate records in `public.settings` under `certs`. We supplied no model API credentials to these databases.
+
+The affected tasks are `backfeed-energization-reply`, `permission-to-operate-memo`, `pre-application-capacity-response` and `solar-witness-test-package`. The grader reads the exported application state, so we kept the snapshots as exported. Treat the certificate material as confined to the benchmark environment. Never reuse it in a deployed service.
 
 ## Attribution
 
