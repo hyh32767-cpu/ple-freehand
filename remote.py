@@ -1,4 +1,4 @@
-"""Upstream Freehand CLI with a PLE-only Bash transport and passive accounting."""
+"""Freehand with PLE shell and MCP transports, plus per-call accounting."""
 
 import json
 import os
@@ -11,6 +11,7 @@ from pathlib import Path
 from freehand import mcp
 from freehand.cli import main
 from freehand.runtime.agent import DEFAULT_CONFIG, Agent, truncate_middle
+from freehand.runtime.providers import Chat
 
 
 def call_mcp(command, servers, timeout):
@@ -111,6 +112,20 @@ def remote_bash(agent, args, index):
     return (shown.rstrip("\n") + "\n" if shown.strip() else "") + tail
 
 
+original_usage = Chat.usage
+
+
+def chat_usage(raw):
+    """Gemini can exclude thinking from completion_tokens but include it in total."""
+    usage = original_usage(raw)
+    if raw.get("total_tokens") is not None and raw.get("prompt_tokens") is not None:
+        # When completion_tokens already includes reasoning, do not add it again.
+        usage["output_tokens"] = max(
+            usage["output_tokens"], int(raw["total_tokens"]) - usage["input_tokens"]
+        )
+    return usage
+
+
 original = Agent.journal
 
 
@@ -141,6 +156,7 @@ def observe(self, kind, **fields):
 
 
 if __name__ == "__main__":
+    Chat.usage = staticmethod(chat_usage)
     Agent.tool_bash = remote_bash
     Agent.journal = observe
     raise SystemExit(main())

@@ -2,7 +2,7 @@
 
 One Freehand 0.1.5 session handles each task. The model uses Bash in the task container, with no access to the harness filesystem. The adapter passes through the original instruction and describes the current working directory and network isolation. When the evaluator advertises MCP servers, the adapter lists their names and routes Freehand MCP commands through TaskBridge. Ordinary commands run only in the task container.
 
-The upstream agent owns its system prompt, loop, context management and 40,000-character middle truncation. The adapter omits links to local tool transcripts that the task shell cannot access. TaskBridge reserves up to 90 seconds for shutdown, reducing that reserve to at most one quarter of the remaining time for short tasks. A passive counter reconciles model-call events with the final usage report. There is no separate reviewer, repair pass, task-specific routing or access to earlier answers during a run.
+The upstream agent owns its system prompt, loop, context management and 40,000-character middle truncation. The adapter omits links to local tool transcripts that the task shell cannot access. TaskBridge reserves up to 90 seconds for shutdown, reducing that reserve to at most one quarter of the remaining time for short tasks. A passive counter reconciles model-call events with the final usage report. Output accounting uses the larger of reported completion tokens and total tokens minus prompt tokens when both fields are available. This includes thinking tokens without adding them twice. There is no separate reviewer, repair pass, task-specific routing or access to earlier answers during a run.
 
 ## Running with the competition kit
 

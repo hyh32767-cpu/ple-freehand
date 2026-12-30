@@ -51,9 +51,9 @@ def child_env(work, session, relay):
     return relay.env(env)
 
 
-def usage_totals(path, result):
+def usage_events(path, result):
     totals = dict.fromkeys(USAGE, 0)
-    count = 0
+    calls = []
     if path.exists():
         with path.open(encoding="utf-8") as events:
             for line in events:
@@ -61,12 +61,16 @@ def usage_totals(path, result):
                     break
                 row = json.loads(line)
                 if row["event"] == "model_call":
-                    count += 1
+                    call = {k: int(row.get(k) or 0) for k in USAGE}
+                    calls.append(call)
                     for k in USAGE:
-                        totals[k] += int(row.get(k) or 0)
+                        totals[k] += call[k]
     actual = result.get("usage") or {}
     # Journal events and the final report describe the same calls.
-    return count, {k: max(totals[k], int(actual.get(k) or 0)) for k in USAGE}
+    remainder = {k: max(0, int(actual.get(k) or 0) - totals[k]) for k in USAGE}
+    if any(remainder.values()):
+        calls.append(remainder)
+    return calls
 
 
 async def solve(session):
@@ -112,15 +116,25 @@ async def solve(session):
                 stop_before_sec=90,
                 log_prefix="freehand: ",
             )
-        count, usage = usage_totals(Path(env["PLE_COUNTERS"]), result)
+        calls = usage_events(Path(env["PLE_COUNTERS"]), result)
     status = result.get("status", "timeout" if finished.stopped else "no_result")
-    print("Freehand", model, status, "calls", count, "exit", finished.code, flush=True)
-    await session.usage(
+    print(
+        "Freehand",
         model,
-        input_tokens=usage["input_tokens"],
-        output_tokens=usage["output_tokens"],
-        cache_read_tokens=usage["cached_tokens"],
+        status,
+        "calls",
+        len(calls),
+        "exit",
+        finished.code,
+        flush=True,
     )
+    for usage in calls:
+        await session.usage(
+            model,
+            input_tokens=usage["input_tokens"],
+            output_tokens=usage["output_tokens"],
+            cache_read_tokens=usage["cached_tokens"],
+        )
     if not result and not finished.stopped:
         raise RuntimeError("Freehand exited without a result")
     return str(result.get("summary") or "") if status == "done" else ""
